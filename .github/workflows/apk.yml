@@ -4,22 +4,20 @@ name: Android APK yap
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - master
+    branches: [main, master]
 
 jobs:
-  android:
+  build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Depoyu indir
+      - name: Kodu indir
         uses: actions/checkout@v4
 
       - name: Node.js kur
         uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 22
 
       - name: Java kur
         uses: actions/setup-java@v4
@@ -30,30 +28,24 @@ jobs:
       - name: Android SDK kur
         uses: android-actions/setup-android@v3
 
-      - name: Oyunu hazırla
+      - name: Android paketlerini kur
         run: |
-          HTML_FILE=$(find . -maxdepth 3 -type f -iname '*.html' ! -path './.github/*' | head -n 1)
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-          if [ -z "$HTML_FILE" ]; then
-            echo "HTML oyun dosyası bulunamadı!"
-            exit 1
-          fi
-
+      - name: HTML dosyasını hazırla
+        run: |
           mkdir -p www
-          cp "$HTML_FILE" www/index.html
+          FILE=$(find . -maxdepth 3 -type f -iname '*.html' ! -path './.github/*' | head -n 1)
+          test -n "$FILE"
+          cp "$FILE" www/index.html
 
+      - name: Capacitor kur
+        run: |
           npm init -y
-          npm install @capacitor/core@latest @capacitor/android@latest
-          npm install -D @capacitor/cli@latest
+          npm install @capacitor/core@latest @capacitor/cli@latest @capacitor/android@latest
 
-          cat > capacitor.config.json <<'EOF'
-          {
-            "appId": "com.duobattle.game",
-            "appName": "Duobattle",
-            "webDir": "www"
-          }
-          EOF
-
+      - name: Android projesi oluştur
+        run: |
           npx cap add android
           npx cap sync android
 
