@@ -1,0 +1,70 @@
+
+name: Android APK yap
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+      - master
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Android SDK kur
+        uses: android-actions/setup-android@v3
+
+      - name: Oyunu hazırla
+        run: |
+          HTML_FILE=$(find . -maxdepth 3 -type f -iname '*.html' ! -path './.github/*' | head -n 1)
+
+          if [ -z "$HTML_FILE" ]; then
+            echo "HTML oyun dosyası bulunamadı!"
+            exit 1
+          fi
+
+          mkdir -p www
+          cp "$HTML_FILE" www/index.html
+
+          npm init -y
+          npm install @capacitor/core@latest @capacitor/android@latest
+          npm install -D @capacitor/cli@latest
+
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.duobattle.game",
+            "appName": "Duobattle",
+            "webDir": "www"
+          }
+          EOF
+
+          npx cap add android
+          npx cap sync android
+
+      - name: APK oluştur
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: APK dosyasını yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: Duobattle-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
